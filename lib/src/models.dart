@@ -414,6 +414,7 @@ final class GitSnapshot {
     this.upstream,
     this.ahead = 0,
     this.behind = 0,
+    this.trackingCountsKnown = false,
     this.capabilities = const GitCapabilities(),
   });
   final RepositoryId repository;
@@ -421,6 +422,10 @@ final class GitSnapshot {
   final GitOid? head;
   final String? branch, upstream;
   final int ahead, behind;
+
+  /// True only when Git returned branch.ab. A configured but unavailable
+  /// upstream is not a measured zero, including through typed daemon IPC.
+  final bool trackingCountsKnown;
   final List<GitChange> changes;
   final RepositoryOperation operation;
   final DateTime observedAt;
@@ -434,6 +439,7 @@ final class GitSnapshot {
     'upstream': upstream,
     'ahead': ahead,
     'behind': behind,
+    'trackingCountsKnown': trackingCountsKnown,
     'changes': changes.map((e) => e.toJson()).toList(),
     'operation': operation.toJson(),
     'observedAt': observedAt.toIso8601String(),
@@ -448,6 +454,7 @@ final class GitSnapshot {
     upstream: j['upstream'] as String?,
     ahead: j['ahead'] as int,
     behind: j['behind'] as int,
+    trackingCountsKnown: j['trackingCountsKnown'] == true,
     changes: (j['changes'] as List)
         .cast<Json>()
         .map(GitChange.fromJson)

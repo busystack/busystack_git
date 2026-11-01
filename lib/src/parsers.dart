@@ -41,12 +41,14 @@ GitOid? nonzeroOid(String value) =>
   String? upstream,
   int ahead,
   int behind,
+  bool trackingCountsKnown,
 })
 parseStatusV2(List<int> bytes) {
   final records = nulRecords(bytes), changes = <GitChange>[];
   GitOid? head;
   String? branch, upstream;
   var ahead = 0, behind = 0;
+  var trackingCountsKnown = false;
   for (var i = 0; i < records.length; i++) {
     final row = records[i];
     if (row.isEmpty) continue;
@@ -59,6 +61,7 @@ parseStatusV2(List<int> bytes) {
       if (header.startsWith('# branch.upstream '))
         upstream = header.substring(18);
       if (header.startsWith('# branch.ab ')) {
+        trackingCountsKnown = true;
         final ab = header.substring(12).split(' ');
         ahead = int.parse(ab[0]);
         behind = -int.parse(ab[1]);
@@ -130,6 +133,7 @@ parseStatusV2(List<int> bytes) {
     upstream: upstream,
     ahead: ahead,
     behind: behind,
+    trackingCountsKnown: trackingCountsKnown,
   );
 }
 

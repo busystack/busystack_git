@@ -187,6 +187,7 @@ final class RepositoryQueries {
       upstream: parsed.upstream,
       ahead: parsed.ahead,
       behind: parsed.behind,
+      trackingCountsKnown: parsed.trackingCountsKnown,
       changes: parsed.changes,
       operation: operation,
       observedAt: DateTime.now().toUtc(),
@@ -297,6 +298,7 @@ typedef _StatusRead = ({
   String? upstream,
   int ahead,
   int behind,
+  bool trackingCountsKnown,
   bool unmerged,
   String token,
 });
@@ -341,6 +343,7 @@ Future<_StatusRead> _backgroundStatus(
     upstream: parsed.upstream,
     ahead: parsed.ahead,
     behind: parsed.behind,
+    trackingCountsKnown: parsed.trackingCountsKnown,
     unmerged: unmerged,
     token: token,
   );
