@@ -1,6 +1,6 @@
 name: busystack_git
 description: Controlled Git execution and repository workflows for BusyStack.
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 repository: https://github.com/busystack/busystack_git
 environment:

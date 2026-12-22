@@ -1,5 +1,9 @@
 .dart_tool/
 build/
 coverage/
+pubspec_overrides.yaml
+*.log
+.idea/
+.vscode/
 __pycache__/
 *.py[cod]

@@ -136,6 +136,29 @@ a.start();b.start();a.join();b.join()
       ),
     );
   });
+  test('a failed output consumer stops Git and preserves its error', () async {
+    final executable = await fixture('''
+import os, time
+os.write(1, b'ready')
+time.sleep(60)
+''');
+    final failure = StateError('Failed to consume output');
+    await expectLater(
+      ProcessGitRunner(
+        executable: executable,
+      ).run([], cwd: temporary.path, onStdout: (_) => throw failure),
+      throwsA(same(failure)),
+    );
+  }, timeout: const Timeout(Duration(seconds: 8)));
+
+  test('a failed runtime probe can recover on the same runner', () async {
+    final executable = await fixture('raise SystemExit(7)');
+    final runner = ProcessGitRunner(executable: executable);
+    await expectLater(runner.verify(), throwsA(isA<GitException>()));
+    await fixture("print('git version 2.56.0')");
+    expect(await runner.verify(), '2.56.0');
+  });
+
   test(
     'runtime probe failures retain native platform diagnostics and exit status',
     () async {
