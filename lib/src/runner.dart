@@ -81,7 +81,18 @@ final class ProcessGitRunner implements GitRunner {
     return '/usr/bin/git';
   }
 
-  Future<String> verify() => _version ??= _verify();
+  Future<String> verify() => _version ??= _verifyAndCache();
+
+  Future<String> _verifyAndCache() async {
+    try {
+      return await _verify();
+    } on Object {
+      // A transient launch failure must not poison this runner permanently.
+      _version = null;
+      rethrow;
+    }
+  }
+
   Future<String> _verify() async {
     if (!executable.startsWith('/') || !await File(executable).exists()) {
       throw const GitException(
@@ -276,11 +287,16 @@ final class ProcessGitRunner implements GitRunner {
         // Git may reject the request before consuming stdin. Its exit is authoritative.
       }
     }();
+    final exited = process.exitCode;
     final finished = () async {
-      final code = await process.exitCode;
-      await Future.wait([out, err, write]);
+      await Future.wait<void>([
+        exited.then<void>((_) {}),
+        out,
+        err,
+        write,
+      ], eagerError: true);
       flushProgress();
-      return code;
+      return await exited;
     }();
     Timer? timer;
     final expired = Completer<void>();
@@ -320,9 +336,12 @@ final class ProcessGitRunner implements GitRunner {
       _signal(process, ProcessSignal.sigkill);
       // A helper inheriting pipes must not keep the caller waiting indefinitely.
       try {
-        await finished.timeout(const Duration(seconds: 2));
-      } on TimeoutException {
-        /* Group has received SIGKILL; reconciliation follows. */
+        await Future.wait<void>([
+          finished.then<void>((_) {}),
+          exited.then<void>((_) {}),
+        ]).timeout(const Duration(seconds: 2));
+      } on Object {
+        // The process group has received SIGKILL. Preserve the original error.
       }
       rethrow;
     } finally {
