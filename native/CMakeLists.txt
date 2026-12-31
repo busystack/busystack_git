@@ -12,6 +12,8 @@ install(TARGETS busystack-git-helper RUNTIME DESTINATION ${BUSYSTACK_GIT_HELPER_
 # developer cache is needed at application runtime or during source extraction.
 include(ExternalProject)
 find_program(BUSYSTACK_GIT_MAKE NAMES gmake make REQUIRED)
+find_program(BUSYSTACK_GIT_OBJCOPY NAMES objcopy REQUIRED)
+find_program(BUSYSTACK_GIT_READELF NAMES readelf REQUIRED)
 set(BUSYSTACK_GIT_RUNTIME_ROOT "${CMAKE_CURRENT_BINARY_DIR}/git-runtime")
 ExternalProject_Add(busystack-git-runtime
   URL "${CMAKE_CURRENT_SOURCE_DIR}/vendor/git-2.56.0.tar.xz"
@@ -30,6 +32,16 @@ ExternalProject_Add(busystack-git-runtime
     COMMAND "${BUSYSTACK_GIT_MAKE}" -C <SOURCE_DIR>/contrib/credential/libsecret
       "prefix=${BUSYSTACK_GIT_RUNTIME_ROOT}" install
   BUILD_BYPRODUCTS "${BUSYSTACK_GIT_RUNTIME_ROOT}/bin/git")
+set(split_git_debug "${CMAKE_CURRENT_SOURCE_DIR}/split_git_debug.cmake")
+ExternalProject_Add_Step(busystack-git-runtime split_debug
+  DEPENDEES install
+  DEPENDS "${split_git_debug}"
+  COMMAND "${CMAKE_COMMAND}"
+    "-Druntime=${BUSYSTACK_GIT_RUNTIME_ROOT}"
+    "-Dsymbols=${CMAKE_CURRENT_BINARY_DIR}/git-runtime-symbols"
+    "-Dobjcopy=${BUSYSTACK_GIT_OBJCOPY}"
+    "-Dreadelf=${BUSYSTACK_GIT_READELF}"
+    -P "${split_git_debug}")
 install(DIRECTORY "${BUSYSTACK_GIT_RUNTIME_ROOT}/" DESTINATION libexec/git-runtime
   USE_SOURCE_PERMISSIONS COMPONENT Runtime)
 install(FILES vendor/GIT-COPYING DESTINATION libexec/git-runtime/share/licenses COMPONENT Runtime)
