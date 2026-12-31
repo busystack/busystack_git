@@ -1,7 +1,8 @@
 name: Dart Git engine
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
+    tags: ['v*']
   pull_request:
     branches: [main]
 permissions:
@@ -28,14 +29,21 @@ jobs:
       - name: Native prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build make gcc pkg-config libsecret-1-dev libcurl4-openssl-dev libssl-dev libexpat1-dev zlib1g-dev openssh-server
+          sudo apt-get install -y cmake ninja-build make gcc binutils pkg-config libsecret-1-dev libcurl4-openssl-dev libssl-dev libexpat1-dev zlib1g-dev openssh-server
       - name: Build and install the controlled runtime
         run: |
+          set -o pipefail
           python3 tool/build_runtime.py --build-dir "$RUNNER_TEMP/git-native"
           cmake --install "$RUNNER_TEMP/git-native" --prefix "$RUNNER_TEMP/git-installed" --component Runtime
-          runtime="$RUNNER_TEMP/git-installed/libexec/git-runtime"
+          payload="$RUNNER_TEMP/git-payload"
+          mkdir "$payload" "$RUNNER_TEMP/git-unpacked"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -C "$RUNNER_TEMP/git-installed/libexec" -cf - git-runtime | gzip -n > "$payload/git-runtime.tar.gz"
+          tar -xf "$payload/git-runtime.tar.gz" -C "$RUNNER_TEMP/git-unpacked"
+          runtime="$RUNNER_TEMP/git-unpacked/git-runtime"
+          symbols="$RUNNER_TEMP/git-native/git-runtime-symbols"
+          python3 tool/check_runtime.py "$runtime" "$symbols" "$payload/git-runtime.tar.gz"
           cmp native/vendor/GIT-COPYING "$runtime/share/licenses/GIT-COPYING"
-          test -x "$runtime/libexec/git-core/git-credential-libsecret"
           {
             printf 'BUSYSTACK_GIT_EXECUTABLE=%s/bin/git\n' "$runtime"
             printf 'BUSYSTACK_TEST_GIT=%s/bin/git\n' "$runtime"
@@ -48,4 +56,22 @@ jobs:
           dart test -r expanded
           dart test -r expanded test/configured_hooks_fixture.dart test/ssh_transport_fixture.dart
       - name: Verify source packaging
-        run: python3 tool/test_source_archive.py
+        run: |
+          python3 tool/test_source_archive.py
+          python3 tool/source_archive.py . "$RUNNER_TEMP/git-payload/busystack_git-source.tar.gz"
+      - name: Record qualified package checksums
+        working-directory: ${{ runner.temp }}/git-payload
+        run: sha256sum git-runtime.tar.gz busystack_git-source.tar.gz > SHA256SUMS
+      - name: Retain qualified packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-packages
+          path: ${{ runner.temp }}/git-payload/
+          if-no-files-found: error
+      - name: Retain matching Git debug symbols separately
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-git-debug-symbols
+          path: ${{ runner.temp }}/git-native/git-runtime-symbols/
+          if-no-files-found: error
+          retention-days: 90

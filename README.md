@@ -16,7 +16,7 @@ dependencies:
     git:
       url: https://github.com/busystack/busystack_git.git
       tag_pattern: v{{version}}
-    version: ^0.1.1
+    version: ^0.1.2
 ```
 
 Use the same Git URL and tag pattern when another package in the graph also
@@ -65,8 +65,8 @@ signing programs are separate runtime inputs.
 The CMake build verifies the SHA-256 of the official Git source bundled in
 `native/vendor/`, then builds it offline with the upstream Makefile. The build
 includes Git's libsecret credential helper. It requires CMake 3.24+, Ninja,
-Make, a C compiler, pkg-config and development headers for zlib, libcurl,
-OpenSSL, Expat and libsecret. The install step puts Git under
+Make, a C compiler, GNU binutils, pkg-config and development headers for
+zlib, libcurl, OpenSSL, Expat and libsecret. The install step puts Git under
 `libexec/git-runtime` and the first-party helper under `libexec/busystack`
 by default.
 
@@ -74,6 +74,22 @@ by default.
 python3 tool/build_runtime.py --build-dir /tmp/busystack-git-native
 cmake --install /tmp/busystack-git-native --prefix /tmp/busystack-git-install --component Runtime
 ```
+
+The upstream Makefile builds Git with its default optimization flags. After
+upstream installation, GNU objcopy saves the debug sections under
+`git-runtime-symbols/` in the build directory and adds a GNU debug link to
+each stripped ELF executable. Retain these sidecars with the matching build
+when shipping a runtime. A debugger can load a sidecar from the executable's
+`.debug/` directory. CI retains the sidecars as a separate artifact and
+checks their build IDs and debug-link checksums against the packaged runtime.
+
+Only the upstream runtime install tree is packaged. Git's executables and
+aliases, shell completion, merge-tool scripts, templates and license stay in
+that tree. Build objects, headers, source, and debug sidecars stay outside it.
+CI limits the runtime to 32 MiB of unpacked file data and a 15 MiB tar.gz.
+The native runtime build and its qualification workflow target Linux. The
+ELF processing is part of this build, and the workflow produces no Windows
+runtime artifact.
 
 ## Development
 
@@ -102,11 +118,11 @@ a clean checkout and place the output outside its source directory.
 
 ## Releases
 
-Create `release/vX.Y.Z`, update the pubspec version and changelog, and open a
-pull request to `main`. Squash merge after required CI passes. Wait for CI on
-the merged revision, then publish its immutable `vX.Y.Z` tag and GitHub Release.
-Verify the tag through Dart Pub Git resolution before updating downstream
-packages.
+Create `release/vX.Y.Z` and update the pubspec version and changelog. Qualify
+the release candidate and downstream packages, then run CI on the release
+revision. Tag the qualified revision as `vX.Y.Z` and publish its GitHub
+Release. Check the tag's source archive and verify the tag through Dart Pub
+Git resolution before updating downstream packages.
 
 ## License
 
