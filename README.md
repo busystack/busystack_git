@@ -119,10 +119,11 @@ a clean checkout and place the output outside its source directory.
 ## Releases
 
 Create `release/vX.Y.Z` and update the pubspec version and changelog. Qualify
-the release candidate and downstream packages, then run CI on the release
-revision. Tag the qualified revision as `vX.Y.Z` and publish its GitHub
-Release. Check the tag's source archive and verify the tag through Dart Pub
-Git resolution before updating downstream packages.
+the release candidate and downstream packages, then open a pull request to
+`main`. Squash and merge after the pull request checks pass. After CI passes
+on `main`, tag the merged commit as `vX.Y.Z` and publish its GitHub Release.
+Check the tag's source archive and verify the tag through Dart Pub Git
+resolution before updating downstream packages.
 
 ## License
 
